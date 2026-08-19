@@ -1,0 +1,3 @@
+node_modules
+dist
+# NOTE: .env is intentionally NOT ignored — the Vite build needs VITE_* at build time.

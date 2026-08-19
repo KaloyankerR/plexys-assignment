@@ -1,0 +1,17 @@
+# Dependencies & build output
+web/node_modules
+web/dist
+
+# Secrets — .env holds the OAuth client secret; ship .env.example instead
+web/.env
+*.local
+
+# Local tooling / working files (not part of the deliverable)
+CLAUDE.md
+.cursor/
+
+# OS noise
+.DS_Store
+
+# Environment variables
+web/.env

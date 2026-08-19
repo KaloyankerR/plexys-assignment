@@ -1,0 +1,5 @@
+node_modules
+dist
+# .env holds the client secret — never commit it. Ship .env.example instead.
+.env
+*.local

@@ -1,0 +1,52 @@
+# Corteza local instance for the Plexys homework.
+# Two services: `server` (Corteza API + bundled admin/auth web UI) and `db` (Postgres).
+# Config is inlined (no .env file) so every choice is visible in one place for review.
+
+services:
+  db:
+    image: postgres:15-alpine          # within Corteza 2024.9's documented supported range (13-15)
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: corteza
+      POSTGRES_PASSWORD: corteza        # local-only throwaway creds; fine for a homework instance
+      POSTGRES_DB: corteza
+    volumes:
+      - db-data:/var/lib/postgresql/data # persists the DB (incl. Corteza's auth-signing secrets)
+    # NOTE: intentionally NO `ports:` here. The host already has something on 5432;
+    # keeping Postgres on the internal compose network avoids the conflict entirely.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U corteza -d corteza"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  server:
+    image: cortezaproject/corteza:2024.9.9  # all-in-one: API + auth UI + bundled web client (admin & Compose apps). NOT corteza-server, which is backend-only.
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy      # don't boot the server until Postgres accepts connections
+    ports:
+      - "80:80"                          # browser URL becomes http://localhost (no port) -> clean OIDC issuer/redirect URLs
+    environment:
+      DB_DSN: "postgres://corteza:corteza@db:5432/corteza?sslmode=disable"  # `db` = the service name above
+      DOMAIN: "localhost"               # Corteza derives its base/issuer/redirect URLs from this
+      HTTP_SSL_TERMINATED: "false"      # we serve plain HTTP directly; stops Corteza forcing https/secure-cookie URLs
+      # PROVISION_ALWAYS defaults to true -> seeds default roles/permissions + bundled apps on first boot.
+    volumes:
+      - server-data:/data               # persists generated keys / uploaded attachments
+
+  # The SPA, built and served by Nginx (which reverse-proxies /api + /auth to `server`).
+  # This is the shipped serving path; for development use `cd web && npm run dev` instead.
+  web:
+    build:
+      context: ./web
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - "8080:80"                       # app reachable at http://localhost:8080 (redirect_uri registered)
+
+volumes:
+  db-data:
+  server-data:
